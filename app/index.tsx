@@ -23,7 +23,7 @@ export default function LoginScreen() {
     setLoading(true);
     setTimeout(() => {
       setLoading(false);
-      router.replace("/dashboard/newDashboard");
+      router.replace("/dashboard");
     }, 150);
   }
 
