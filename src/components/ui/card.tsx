@@ -59,7 +59,6 @@ export function Card({
           typeof style === "function"
             ? style({
                 pressed,
-                hovered: false,
               })
             : style,
           pressed && {
