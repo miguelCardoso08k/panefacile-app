@@ -1,13 +1,14 @@
 import { router, useLocalSearchParams } from "expo-router";
 import {
   Calendar,
+  CircleCheck,
   FileText,
   Pencil,
   Truck,
   UserRound,
 } from "lucide-react-native";
 import { type ReactNode } from "react";
-import { Alert, View } from "react-native";
+import { Pressable, View } from "react-native";
 
 import {
   AppScreen,
@@ -19,20 +20,10 @@ import {
   PageScroll,
 } from "@/src/components/ui";
 import { money, useMockData } from "@/src/data/mock-store";
-import { colors } from "@/src/theme";
+import { billingStatements, formatDate } from "@/src/data/billing";
+import { colors, statusColors } from "@/src/theme";
 
-const statuses = [
-  "Rascunho",
-  "Confirmado",
-  "Em produção",
-  "Pronto",
-  "Em separação",
-  "Carregado",
-  "Em entrega",
-  "Entregue",
-  "Cancelado",
-];
-
+const brand = colors.brand.primary;
 const deliveryActions: Record<
   string,
   { label: string; path: "/orders/loading" | "/orders/delivery" }
@@ -43,16 +34,24 @@ const deliveryActions: Record<
   "Em rota": { label: "Entrega", path: "/orders/delivery" },
 };
 
-function DetailRow({
+function InfoRow({
   label,
   children,
+  aligned = false,
 }: {
   label: string;
   children: ReactNode;
+  aligned?: boolean;
 }) {
   return (
-    <View className="flex-row items-center justify-between gap-3">
-      <AppText tone="secondary" className="shrink">
+    <View
+      className={`flex-row items-center gap-2 ${aligned ? "" : "justify-between"}`}
+    >
+      <AppText
+        variant="caption"
+        tone="secondary"
+        className={aligned ? "w-[78px]" : undefined}
+      >
         {label}
       </AppText>
       {children}
@@ -68,7 +67,6 @@ export default function OrderDetailsScreen() {
     products,
     orderTotal,
     orderPaid,
-    deleteOrder,
     updateOrderStatus,
   } = useMockData();
   const order = orders.find((item) => item.id === id);
@@ -85,6 +83,11 @@ export default function OrderDetailsScreen() {
   }
 
   const customer = customers.find((item) => item.id === order.customerId);
+  const statement =
+    customer &&
+    billingStatements([customer], orders, orderTotal, orderPaid).find((entry) =>
+      entry.orders.some((item) => item.id === id),
+    );
   const name = customer?.tradeName || "Cliente não encontrado";
   const initials = name
     .trim()
@@ -95,8 +98,17 @@ export default function OrderDetailsScreen() {
     .toUpperCase();
   const total = orderTotal(order);
   const paid = orderPaid(id);
-  const balance = Math.max(total - paid, 0);
   const canceled = order.status === "Cancelado";
+  const delivered = order.status === "Entregue";
+  const settled = paid >= total;
+  const statusVariant = canceled
+    ? "danger"
+    : delivered
+      ? "success"
+      : order.status === "Rascunho"
+        ? "neutral"
+        : "warning";
+  const StatusIcon = delivered ? CircleCheck : Truck;
   const incompleteLoad =
     order.load &&
     order.items.some(
@@ -106,108 +118,86 @@ export default function OrderDetailsScreen() {
     order.status === "Carregado" && incompleteLoad
       ? { label: "Completar carga", path: "/orders/loading" as const }
       : deliveryActions[order.status];
-  const paymentStatus = canceled
-    ? "Cancelado"
-    : balance === 0
-      ? "Quitado"
-      : paid > 0
-        ? "Parcial"
-        : "Em aberto";
-  const brand = colors.brand.primary;
-
-  function changeStatus(next: string) {
-    Alert.alert(
-      "Alterar status",
-      `Alterar o status para ${next.toLowerCase()}?`,
-      [
-        { text: "Voltar", style: "cancel" },
-        { text: "Confirmar", onPress: () => updateOrderStatus(id, next) },
-      ],
-    );
-  }
-
-  function remove() {
-    Alert.alert("Excluir pedido", "O pedido será removido desta sessão.", [
-      { text: "Cancelar", style: "cancel" },
-      {
-        text: "Excluir",
-        style: "destructive",
-        onPress: () => {
-          deleteOrder(id);
-          router.replace("/orders");
-        },
-      },
-    ]);
-  }
+  const nextStatus =
+    order.status === "Rascunho"
+      ? "Confirmado"
+      : order.status === "Confirmado"
+        ? "Em produção"
+        : ["Em produção", "Pronto"].includes(order.status)
+          ? "Em separação"
+          : undefined;
 
   return (
     <AppScreen>
       <Header title="Detalhes do pedido" back />
-      <PageScroll className="gap-3 pt-3">
-        <View className="gap-2">
+      <PageScroll className="gap-2 pt-3">
+        <View className="gap-2 px-1">
           <AppText variant="pageTitle" accessibilityRole="header">
             {order.number}
           </AppText>
-          <View className="flex-row flex-wrap gap-2">
-            <Badge
-              variant={
-                canceled
-                  ? "danger"
-                  : order.status === "Entregue"
-                    ? "success"
-                    : order.status === "Rascunho"
-                      ? "neutral"
-                      : "warning"
-              }
-            >
-              {order.status}
+          <View className="flex-row items-center gap-2">
+            <Badge variant={statusVariant} label={order.status}>
+              <StatusIcon
+                size={14}
+                color={statusColors[statusVariant].foreground}
+              />
+            </Badge>
+            <Badge label="Manual">
+              <FileText size={14} color={colors.text.secondary} />
             </Badge>
             {customer?.contactName ? (
-              <Badge variant="success">
-                <UserRound size={12} color={brand} /> {customer.contactName}
+              <Badge variant="success" label={customer.contactName}>
+                <UserRound size={14} color={brand} />
               </Badge>
             ) : null}
-            <Badge>Criado em {order.createdAt}</Badge>
           </View>
         </View>
 
-        <Card className="flex-row flex-wrap items-center justify-between gap-3">
-          <View className="min-w-36 flex-1 flex-row items-center gap-2">
-            <View
-              className="h-11 w-11 items-center justify-center rounded-full"
-              style={{ backgroundColor: colors.brand.light }}
-            >
-              <AppText variant="cardTitle" style={{ color: brand }}>
+        <Card className="flex-row items-center !rounded-input !px-3 !py-2">
+          <View className="min-w-0 flex-1 flex-row items-center gap-2 pr-2">
+            <View className="h-10 w-10 items-center justify-center rounded-full bg-brand-light">
+              <AppText variant="cardTitle" className="!text-brand">
                 {initials}
               </AppText>
             </View>
-            <View className="flex-1">
+            <View className="min-w-0 flex-1">
               <AppText variant="label">{name}</AppText>
-              {customer?.phone ? (
-                <AppText variant="caption" tone="secondary">
-                  {customer.phone}
-                </AppText>
-              ) : null}
+              <AppText variant="caption" tone="secondary">
+                {customer?.phone || "Sem telefone"}
+              </AppText>
             </View>
           </View>
-          <View className="flex-row items-center gap-2">
-            <Calendar size={16} color={colors.text.secondary} />
-            <AppText variant="caption" tone="secondary">
-              Entrega: {order.deliveryDate || "A definir"}
-            </AppText>
+          <View className="w-[44%] gap-1.5 border-l border-border pl-2">
+            <View className="flex-row items-center gap-1.5">
+              <Calendar size={14} color={colors.text.secondary} />
+              <AppText variant="caption" tone="secondary" className="shrink">
+                Entrega:{" "}
+                <AppText variant="caption">
+                  {order.deliveryDate || "A definir"}
+                </AppText>
+              </AppText>
+            </View>
+            <View className="flex-row items-center gap-1.5">
+              <Truck size={14} color={colors.text.secondary} />
+              <AppText variant="caption" tone="secondary" className="shrink">
+                Veículo: <AppText variant="caption">—</AppText>
+              </AppText>
+            </View>
           </View>
         </Card>
 
-        <Card>
-          <AppText variant="cardTitle">Itens do pedido</AppText>
+        <Card className="!rounded-input !px-3 !py-2">
+          <AppText variant="label" accessibilityRole="header">
+            Itens do pedido
+          </AppText>
           {order.items.length === 0 && (
-            <AppText tone="secondary" className="mt-2">
+            <AppText variant="caption" tone="secondary" className="mt-2">
               Nenhum item neste pedido.
             </AppText>
           )}
           {order.items.map((item, index) => {
             const product = products.find(
-              ({ id: productId }) => productId === item.productId,
+              (entry) => entry.id === item.productId,
             );
             const unit =
               product?.unit === "Unidade"
@@ -218,29 +208,27 @@ export default function OrderDetailsScreen() {
             return (
               <View
                 key={item.id}
-                className="flex-row items-center gap-2 py-2"
-                style={
-                  index > 0
-                    ? {
-                        borderTopWidth: 1,
-                        borderTopColor: colors.border.default,
-                      }
-                    : undefined
-                }
+                className={`flex-row items-center gap-2 py-1.5 ${index > 0 ? "border-t-hairline border-border" : ""}`}
               >
                 <View className="w-8 items-center">
                   {product?.icon ? (
-                    <AppText style={{ fontSize: 22 }}>{product.icon}</AppText>
+                    <AppText className="!text-[23px] !leading-[27px]">
+                      {product.icon}
+                    </AppText>
                   ) : null}
                 </View>
-                <AppText variant="label" className="flex-1">
+                <AppText variant="label" className="min-w-0 flex-1">
                   {item.productName}
                 </AppText>
-                <AppText variant="caption" tone="secondary">
+                <AppText
+                  variant="caption"
+                  tone="secondary"
+                  className="w-[52px]"
+                >
                   {item.quantity}
                   {unit ? ` ${unit}` : ""}
                 </AppText>
-                <AppText variant="label" className="min-w-20 text-right">
+                <AppText variant="caption" className="min-w-[68px] text-right">
                   {money(item.quantity * item.unitPrice)}
                 </AppText>
               </View>
@@ -248,87 +236,141 @@ export default function OrderDetailsScreen() {
           })}
         </Card>
 
-        <Card className="gap-2">
-          <AppText variant="cardTitle">Resumo financeiro</AppText>
-          <DetailRow label="Subtotal">
-            <AppText>{money(total)}</AppText>
-          </DetailRow>
-          <View
-            className="mt-1 flex-row justify-between border-t pt-2"
-            style={{ borderColor: colors.border.default }}
-          >
+        <Card className="gap-1.5 !rounded-input !px-3 !py-2">
+          <AppText variant="label" accessibilityRole="header">
+            Resumo financeiro
+          </AppText>
+          <InfoRow label="Subtotal">
+            <AppText variant="caption">{money(total)}</AppText>
+          </InfoRow>
+          <InfoRow label="Desconto">
+            <AppText variant="caption">{money(0)}</AppText>
+          </InfoRow>
+          <View className="mt-1 flex-row items-center justify-between border-t-hairline border-border pt-1.5">
             <AppText variant="cardTitle">Total</AppText>
-            <AppText variant="sectionTitle" style={{ color: brand }}>
+            <AppText variant="sectionTitle" className="!text-brand">
               {money(total)}
             </AppText>
           </View>
         </Card>
 
-        <Card className="gap-2">
-          <AppText variant="cardTitle">Pagamento do pedido</AppText>
-          <DetailRow label="Vencimento">
-            <AppText>{order.dueDate || "A definir"}</AppText>
-          </DetailRow>
-          <DetailRow label="Situação">
+        <Card className="gap-1.5 !rounded-input !px-3 !py-2">
+          <AppText variant="label" accessibilityRole="header">
+            Fechamento
+          </AppText>
+          <InfoRow label="Período:" aligned>
+            {statement ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Abrir fechamento"
+                onPress={() =>
+                  router.push(
+                    {
+                      pathname: "/finance/statement",
+                      params: { id: statement.id },
+                    },
+                    { withAnchor: true },
+                  )
+                }
+              >
+                <AppText variant="caption" className="!text-brand">
+                  {formatDate(statement.period.start)} a{" "}
+                  {formatDate(statement.period.end)}
+                </AppText>
+              </Pressable>
+            ) : (
+              <AppText variant="caption">Não informado</AppText>
+            )}
+          </InfoRow>
+          <InfoRow label="Situação:" aligned>
             <Badge
               variant={
-                canceled ? "danger" : balance === 0 ? "success" : "warning"
+                canceled
+                  ? "danger"
+                  : paid > 0 && !settled
+                    ? "warning"
+                    : "success"
               }
+              className="!rounded-lg"
             >
-              {paymentStatus}
+              {canceled
+                ? "Cancelado"
+                : settled
+                  ? "Quitado"
+                  : paid > 0
+                    ? "Parcial"
+                    : "Em aberto"}
             </Badge>
-          </DetailRow>
-          <DetailRow label="Recebido">
-            <AppText>{money(paid)}</AppText>
-          </DetailRow>
-          {!canceled && (
-            <DetailRow label="Saldo">
-              <AppText>{money(balance)}</AppText>
-            </DetailRow>
-          )}
+          </InfoRow>
+          <InfoRow label="Pagamento:" aligned>
+            <AppText variant="caption">
+              {paid > 0 ? `${money(paid)} recebido` : "Ainda não recebido"}
+            </AppText>
+          </InfoRow>
         </Card>
 
-        <Card className="gap-2">
-          <AppText variant="cardTitle">Observações</AppText>
-          <AppText tone="secondary">
+        <Card className="gap-1.5 !rounded-input !px-3 !py-2">
+          <AppText variant="label" accessibilityRole="header">
+            Observações
+          </AppText>
+          <AppText variant="caption" tone="secondary">
             {order.notes.trim() || "Sem observações."}
           </AppText>
         </Card>
 
-        <View className="flex-row flex-wrap gap-2">
+        <View className="flex-row gap-2">
           <Button
             variant="outline"
-            size="sm"
-            className="grow"
+            size="md"
+            className="min-w-0 flex-1 !px-1"
             leftIcon={<Pencil size={16} color={brand} />}
             onPress={() =>
-              router.push({ pathname: "/orders/form", params: { id } })
+              router.push({
+                pathname: "/orders/register-order",
+                params: { id },
+              })
             }
           >
-            Editar
+            <AppText variant="caption" className="!text-brand">
+              Editar
+            </AppText>
           </Button>
-          {action && (
+          {(action || nextStatus) && (
             <Button
               variant="outline"
-              size="sm"
-              className="grow"
+              size="md"
+              className="min-w-0 flex-1 !px-1"
               leftIcon={<Truck size={16} color={brand} />}
-              onPress={() =>
-                router.push({ pathname: action.path, params: { id } })
-              }
+              onPress={() => {
+                if (action)
+                  router.push({ pathname: action.path, params: { id } });
+                else if (nextStatus) updateOrderStatus(id, nextStatus);
+              }}
             >
-              {action.label}
+              <AppText
+                variant="caption"
+                className="shrink text-center !text-brand"
+              >
+                {action?.label ??
+                  (nextStatus === "Confirmado"
+                    ? "Confirmar"
+                    : nextStatus === "Em produção"
+                      ? "Produzir"
+                      : "Separar")}
+              </AppText>
             </Button>
           )}
           <Button
-            size="sm"
-            className="grow"
+            size="md"
+            className="min-w-0 flex-1 !px-1"
             leftIcon={<FileText size={16} color={colors.text.inverse} />}
             onPress={() =>
               router.push({ pathname: "/orders/receipt", params: { id } })
             }
           >
-            Comprovante
+            <AppText variant="caption" tone="inverse">
+              Comprovante
+            </AppText>
           </Button>
         </View>
       </PageScroll>
