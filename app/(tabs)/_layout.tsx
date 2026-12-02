@@ -16,13 +16,14 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={({ route }) => ({
         headerShown: false,
+        popToTopOnBlur: true,
         tabBarActiveTintColor: "#075C31",
         tabBarInactiveTintColor: "#8A918D",
         tabBarIcon: ({ color, focused, size }) => {
           const icons = tabIcons[route.name];
           return (
             <Ionicons
-              color={color}
+              color={typeof color === "number" ? undefined : color ?? undefined}
               name={focused ? icons.focused : icons.unfocused}
               size={size}
             />
