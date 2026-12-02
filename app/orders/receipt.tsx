@@ -1,15 +1,5 @@
-import { useLocalSearchParams } from "expo-router";
-
-import { Receipt } from "@/src/components/receipt";
-import { AppScreen, Header, PageScroll } from "@/src/components/ui";
+import { UnderDevelopment } from "@/src/components/ui/under-development";
 
 export default function OrderReceiptScreen() {
-  const { id } = useLocalSearchParams<{ id?: string }>();
-
-  return (
-    <AppScreen>
-      <Header title="Comprovante" back />
-      <PageScroll><Receipt id={id ?? ""} type="order" /></PageScroll>
-    </AppScreen>
-  );
+  return <UnderDevelopment />;
 }
