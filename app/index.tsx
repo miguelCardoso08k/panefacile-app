@@ -31,8 +31,8 @@ export default function LoginScreen() {
     <SafeAreaView
       className="flex-1"
       style={{
-        backgroundColor: colors.background.cream,
         padding: sizes.screen.horizontalPadding,
+        backgroundColor: colors.background.cream,
       }}
     >
       <KeyboardAvoidingView
