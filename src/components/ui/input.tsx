@@ -6,7 +6,7 @@ import {
   sizes,
   spacing,
 } from "@/src/theme";
-import { forwardRef, ReactNode, useState } from "react";
+import { forwardRef, type ComponentRef, type ReactNode, useState } from "react";
 import { TextInput, View, type TextInputProps } from "react-native";
 import { AppText } from "./app-text";
 
@@ -21,7 +21,7 @@ interface InputProps extends TextInputProps {
   inputContainerClassName?: string;
 }
 
-export const Input = forwardRef<TextInput, InputProps>(
+export const Input = forwardRef<ComponentRef<typeof TextInput>, InputProps>(
   (
     {
       label,
