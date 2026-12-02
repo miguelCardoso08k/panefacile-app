@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "panefacile-app",
+    "name": "Pane Facile Tour",
     "slug": "panefacile-app",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "panefacileapp",
@@ -12,7 +12,7 @@
     },
     "android": {
       "package": "com.panefacile.app",
-      "versionCode": 2,
+      "versionCode": 3,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -41,6 +41,14 @@
       ],
       "expo-font",
       "expo-image",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Permita que o Pane Facile selecione fotos dos produtos.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ],
       "expo-web-browser",
       "expo-status-bar"
     ],
